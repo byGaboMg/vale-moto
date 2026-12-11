@@ -351,7 +351,7 @@ input[type=range] { width: 100%; margin: 0; accent-color: var(--accent-glow); he
     <div class="col" style="gap:1.6cqh">
       <p class="eyebrow">Los cambios</p>
       <h2>Uno abajo, <em>cinco arriba</em></h2>
-      <p class="lead">Enciéndela en <b>N</b>. Aprieta el clutch, mete 1ª, dale un poco de gas y <b>suelta el clutch</b>. Si las rpm bajan demasiado, se te apaga.</p>
+      <p class="lead">Enciéndela en <b>N</b>, pisa para meter 1ª y acelera. Sube de cambio cerca de las <b>6 000 rpm</b>. Si las rpm bajan demasiado, <b>se apaga</b>.</p>
       <div class="sim">
         <div class="ladder" id="ladder">
           <span data-g="6">6</span><span data-g="5">5</span><span data-g="4">4</span><span data-g="3">3</span><span data-g="2">2</span><span data-g="N">N</span><span data-g="1">1</span>
@@ -362,17 +362,14 @@ input[type=range] { width: 100%; margin: 0; accent-color: var(--accent-glow); he
         </div>
         <div class="sim-ctrls">
           <button class="btn engine" id="engineBtn">⏻ Encender</button>
-          <button class="btn clutch" id="clutchBtn"><span id="clutchLbl">Clutch (mantén)</span><i id="clutchBar"></i></button>
-          <div class="two"><button class="btn" id="gearUp" title="Levantar el pedal">▲ Subir</button><button class="btn ghost" id="gearDown" title="Pisar el pedal">▼ Bajar</button></div>
-          <label class="thr"><span>Acelerador <b id="thrVal">0 %</b></span><input type="range" id="thr" min="0" max="100" value="0" aria-label="Acelerador"></label>
+          <button class="btn" id="gearUp">▲ Levantar</button>
+          <button class="btn ghost" id="gearDown">▼ Pisar</button>
+          <button class="btn gas" id="gasBtn">Acelerar (mantén)</button>
+          <button class="mini" id="soundBtn" aria-pressed="true">Sonido: sí</button>
         </div>
       </div>
-      <div class="sim-foot">
-        <label class="sw"><input type="checkbox" id="clutchMode" checked><i></i>Usar clutch</label>
-        <button class="mini" id="soundBtn" aria-pressed="true">Sonido: sí</button>
-        <span class="kbd">E encender · C clutch · ↑ ↓ cambios · espacio acelerar</span>
-      </div>
       <p class="sim-msg" id="simMsg">La moto está apagada. Enciéndela en neutral.</p>
+      <span class="kbd">Teclado: E encender · ↑ ↓ cambios · espacio acelerar</span>
     </div>
     <figure class="pol" style="right:3cqw; top:8cqh; width:11.5cqw; --r:-5deg"><img src="img/foto_kawasaki.webp" alt="Gato sentado en una moto deportiva"></figure>
   </section>
@@ -552,8 +549,7 @@ input[type=range] { width: 100%; margin: 0; accent-color: var(--accent-glow); he
     else document.documentElement.requestFullscreen?.().catch(() => {});
   }
   addEventListener('keydown', (e) => {
-    if (e.target.tagName === 'INPUT' && !(cur === 6 && e.target.closest('.sim, .sim-foot'))) return;
-    if (cur === 6 && e.key.toLowerCase() === 'c') { e.preventDefault(); setClutch(true); return; }
+    if (e.target.tagName === 'INPUT') return;
     if (cur === 6 && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); shiftGear(e.key === 'ArrowUp' ? 1 : -1); return; }
     if (cur === 6 && e.key === ' ') { e.preventDefault(); setGas(true); return; }
     if (cur === 6 && e.key.toLowerCase() === 'e') { toggleEngine(); return; }
@@ -563,7 +559,7 @@ input[type=range] { width: 100%; margin: 0; accent-color: var(--accent-glow); he
     else if (e.key === 'Home') go(0); else if (e.key === 'End') go(N - 1);
     else if (e.key.toLowerCase() === 'f') toggleFs();
   });
-  addEventListener('keyup', (e) => { if (e.key === ' ') { if (cur === 6) e.preventDefault(); setGas(false); } if (e.key.toLowerCase() === 'c') setClutch(false); });
+  addEventListener('keyup', (e) => { if (e.key === ' ') { if (cur === 6) e.preventDefault(); setGas(false); } });
   let tx = null;
   addEventListener('touchstart', (e) => { const t = e.target; tx = (t.closest && (t.closest('#ticket') || t.closest('input') || t.closest('#lever') || t.closest('.sim') || t.id === 'gl')) ? null : e.touches[0].clientX; }, { passive: true });
   addEventListener('touchend', (e) => { if (tx == null) return; const dx = e.changedTouches[0].clientX - tx; if (Math.abs(dx) > 50) go(cur + (dx < 0 ? 1 : -1)); tx = null; });
@@ -632,11 +628,10 @@ input[type=range] { width: 100%; margin: 0; accent-color: var(--accent-glow); he
   const RATIO = { 1: 3.6, 2: 5.6, 3: 7.4, 4: 9.0, 5: 10.4, 6: 11.6 }; // km/h por cada 1000 rpm
   const IDLE = 1300, RED = 8500, LIMIT = 10000;
   const STALL = 900, CMAX = 1.25;
-  const sim = { on: false, gearIdx: 1, w: 0, rpm: 0, speed: 0, thrIn: 0, gasKey: false, startT: 0, c: 1, cHeld: false, manual: true, locked: false, stallT: -9 };
+  const sim = { on: false, gearIdx: 1, w: 0, rpm: 0, speed: 0, thrIn: 0, gasKey: false, startT: 0, c: 1, cHeld: false, manual: false, locked: false, stallT: -9 };
   const st = { shiftT: -9, shiftDir: 0, wheel: 0, clutchUser: false, clutchVal: 0 };
   const $ = (id) => document.getElementById(id);
-  const gearNow = $('gearNow'), simMsg = $('simMsg'), engineBtn = $('engineBtn'), clutchBtn = $('clutchBtn'), clutchBar = $('clutchBar'), clutchLbl = $('clutchLbl');
-  const thrEl = $('thr'), thrVal = $('thrVal'), modeEl = $('clutchMode'), soundBtn = $('soundBtn');
+  const gearNow = $('gearNow'), simMsg = $('simMsg'), engineBtn = $('engineBtn'), gasBtn = $('gasBtn'), soundBtn = $('soundBtn');
   let msgUntil = 0;
   function say(t, ms = 2600) { simMsg.textContent = t; msgUntil = performance.now() + ms; }
   const pulled = () => sim.c < 0.3;
@@ -644,7 +639,6 @@ input[type=range] { width: 100%; margin: 0; accent-color: var(--accent-glow); he
     const g = GEARS[sim.gearIdx]; gearNow.textContent = g; gearNow.classList.toggle('n', g === 'N');
     document.querySelectorAll('#ladder span').forEach((s) => s.classList.toggle('on', s.dataset.g === g));
     engineBtn.textContent = sim.on ? '⏻ Apagar' : '⏻ Encender'; engineBtn.classList.toggle('on', sim.on);
-    clutchBtn.disabled = !sim.manual; clutchLbl.textContent = sim.manual ? 'Clutch (mantén)' : 'Clutch automático';
   }
   function shiftGear(dir) {
     let n = Math.max(0, Math.min(GEARS.length - 1, sim.gearIdx + dir)); if (n === sim.gearIdx) return;
@@ -662,17 +656,13 @@ input[type=range] { width: 100%; margin: 0; accent-color: var(--accent-glow); he
     else { sim.on = true; sim.startT = performance.now(); sim.w = Math.max(sim.w, 300); say('¡Encendida! Así suena en ralentí.'); }
     renderGear();
   }
-  function setGas(v) { if (sim.gasKey === v) return; sim.gasKey = v; if (v && !sim.on) say('Primero enciéndela: con el motor apagado el acelerador no hace nada.'); }
-  function setClutch(v) { if (!sim.manual) v = false; if (sim.cHeld === v) return; sim.cHeld = v; clutchBtn.classList.toggle('held', v); }
+  function setGas(v) { if (sim.gasKey === v) return; sim.gasKey = v; gasBtn.classList.toggle('hold', v); if (v && !sim.on) say('Primero enciéndela: con el motor apagado el acelerador no hace nada.'); }
   engineBtn.onclick = toggleEngine;
   $('gearUp').onclick = () => shiftGear(1);
   $('gearDown').onclick = () => shiftGear(-1);
-  clutchBtn.addEventListener('pointerdown', (e) => { try { clutchBtn.setPointerCapture(e.pointerId); } catch (er) { /* sin captura */ } setClutch(true); audioInit(); });
-  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => clutchBtn.addEventListener(ev, () => setClutch(false)));
-  clutchBtn.addEventListener('contextmenu', (e) => e.preventDefault());
-  thrEl.addEventListener('input', () => { sim.thrIn = +thrEl.value / 100; thrVal.textContent = thrEl.value + ' %'; if (+thrEl.value > 0 && !sim.on) say('Primero enciéndela: con el motor apagado el acelerador no hace nada.'); });
-  modeEl.addEventListener('change', () => { sim.manual = modeEl.checked; setClutch(false); sim.c = 1; sim.locked = false; renderGear();
-    say(sim.manual ? 'Clutch manual: tú lo aprietas para cambiar y lo sueltas para salir.' : 'Clutch automático: la moto lo hace por ti y no se apaga.'); });
+  gasBtn.addEventListener('pointerdown', (e) => { try { gasBtn.setPointerCapture(e.pointerId); } catch (er) { /* sin captura */ } setGas(true); audioInit(); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => gasBtn.addEventListener(ev, () => setGas(false)));
+  gasBtn.addEventListener('contextmenu', (e) => e.preventDefault());
   let soundOn = true;
   soundBtn.onclick = () => { soundOn = !soundOn; soundBtn.textContent = `Sonido: ${soundOn ? 'sí' : 'no'}`; soundBtn.setAttribute('aria-pressed', soundOn); audioInit(); };
   renderGear();
@@ -735,21 +725,26 @@ input[type=range] { width: 100%; margin: 0; accent-color: var(--accent-glow); he
   function engT(w, th) {
     if (!sim.on) return w > 0 ? -0.35 : 0;
     const tq = (0.25 + 0.75 * sm(800, 3800, w)) * (w < LIMIT - 60 ? 1 : 0);
-    const idleT = Math.max(0, Math.min(0.1, (IDLE - w) / IDLE * 1.6));
+    const rr = RATIO[GEARS[sim.gearIdx]] || 3.6; // con cambios largos el ralentí no alcanza a jalar
+    const idleT = Math.max(0, Math.min(0.1 * Math.min(1, 3.6 / rr), (IDLE - w) / IDLE * 1.6));
     const eb = w > IDLE ? 0.06 + 0.14 * w / LIMIT : 0;
     return th * tq + (1 - th) * (idleT - eb);
   }
   function stall(now) {
     sim.on = false; sim.stallT = now; sim.locked = false; renderGear();
-    say(sim.speed < 3 ? '¡Se te apagó! Soltaste el clutch con muy pocas rpm. Dale un poco de gas y suéltalo más despacio.'
-                      : '¡Se te apagó! Las rpm bajaron demasiado: aprieta el clutch o baja de cambio antes.', 4200);
+    say(`¡Se te apagó! Muy pocas rpm para ir en ${GEARS[sim.gearIdx]}ª: baja de cambio antes. Pon N y vuelve a encender.`, 4500);
   }
   function simStep(now, dt, time) {
-    const g = GEARS[sim.gearIdx], ratio = RATIO[g], th = sim.on ? Math.max(sim.thrIn, sim.gasKey ? 1 : 0) : 0;
-    const G = ratio ? 55 / ratio : 0, drag = 0.6 + 0.0004 * sim.speed * sim.speed;
+    const g = GEARS[sim.gearIdx], ratio = RATIO[g];
+    let th = sim.on ? Math.max(sim.thrIn, sim.gasKey ? 1 : 0) : 0;
+    if (!sim.manual && now - st.shiftT < 350) th = 0; // al cambiar se suelta el gas
+    const G = ratio ? 55 / ratio : 0, drag = 1 + 0.00035 * sim.speed * sim.speed;
     // clutch: 1 = suelto (acoplado), 0 = apretado
     if (sim.manual) sim.c = Math.max(0, Math.min(1, sim.c + (sim.cHeld ? -dt / 0.15 : dt / 1.3)));
-    else sim.c = (now - st.shiftT) < 350 || !(th > 0.02 || sim.speed > 5) ? 0 : sm(1800, 3200, sim.w);
+    else if (now - st.shiftT < 350) sim.c = 0;                       // cambio: el clutch se aprieta solo
+    else if (sim.speed > 7) sim.c = Math.min(1, (now - st.shiftT - 350) / 300); // en marcha: acoplado
+    else if (sim.locked && th <= 0.02) sim.c = 0;                     // casi detenida y sin gas: desacopla
+    else sim.c = th > 0.02 ? sm(1800, 3200, sim.w) : (sim.locked ? 1 : 0); // salida con gas
     const k = ratio ? (sim.manual ? sm(0.3, 0.7, sim.c) : sim.c) : 0;
     const wr = ratio ? sim.speed / ratio * 1000 : 0;
     const steps = Math.max(1, Math.ceil(dt / 0.008)), h = dt / steps;
@@ -760,7 +755,7 @@ input[type=range] { width: 100%; margin: 0; accent-color: var(--accent-glow); he
       if (sim.locked) {
         // acoplado: motor y rueda giran juntos
         const T = engT(sim.w, th);
-        sim.speed = Math.max(0, sim.speed + (G * T * Math.max(0, 1 - sim.speed / 150) - drag) * h);
+        sim.speed = Math.max(0, sim.speed + (G * T - drag) * h);
         sim.w = sim.speed / ratio * 1000;
       } else {
         // patinando (zona de fricción) o desacoplado
@@ -772,20 +767,19 @@ input[type=range] { width: 100%; margin: 0; accent-color: var(--accent-glow); he
     }
     if (sim.on) {
       const sp = (now - sim.startT) / 900; if (sp < 1) sim.w = Math.max(sim.w, 2700 * Math.sin(sp * PI));
-      if (sim.manual && ratio && k > 0.3 && sim.w < STALL && sp >= 1) stall(now);
+      if (ratio && (sim.locked || (sim.manual && k > 0.3)) && sim.w < (sim.locked ? 1100 : STALL) && sp >= 1) stall(now);
     }
     sim.rpm = sim.on ? Math.max(0, sim.w + Math.sin(time * 37) * 20) : sim.rpm + (0 - sim.rpm) * Math.min(1, dt * 6);
     // interfaz del clutch
-    clutchBar.style.width = ((1 - sim.c) * 100).toFixed(0) + '%';
     if (now > msgUntil) {
       let m;
       if (!sim.on) m = sim.speed > 1 ? 'Apagada, pero todavía rueda…' : (sim.manual ? 'Apagada. Enciéndela en N, o con el clutch apretado.' : 'La moto está apagada. Enciéndela en neutral.');
       else if (!ratio) m = sim.rpm > 6500 ? 'En neutral el motor ruge, pero la moto no avanza.' : (sim.manual ? 'Encendida en N. Aprieta el clutch y pisa ▼ para meter 1ª.' : 'Encendida en neutral. Pisa ▼ para meter 1ª.');
       else if (sim.manual && sim.cHeld) m = sim.speed < 1 ? `Clutch apretado en ${g}ª. Sube un poco el acelerador y suelta el clutch.` : 'Clutch apretado: ahora puedes cambiar con ▲ o ▼.';
       else if (sim.manual && !sim.locked && sim.speed < 8 && k > 0.02) m = 'Zona de fricción: la moto empieza a jalar…';
-      else if (sim.rpm >= RED) m = sim.manual ? '¡Zona roja! Clutch y ▲ para subir de cambio.' : '¡Zona roja! Levanta el pedal: sube de cambio.';
-      else if (sim.speed < 1) m = g === '1' ? 'En 1ª y lista: sube el acelerador.' : `Estás detenida en ${g}ª: mejor baja a 1ª para salir.`;
-      else if (sim.manual && sim.rpm < 1800 && sim.locked && g !== '1') m = 'Muy pocas rpm: el motor se jalonea. Dale gas o aprieta el clutch, o se apaga.';
+      else if (sim.rpm >= RED) m = sim.manual ? '¡Zona roja! Sube de cambio.' : '¡Zona roja! Levanta el pedal: sube de cambio.';
+      else if (sim.speed < 1) m = g === '1' ? 'En 1ª y lista: mantén Acelerar.' : `Estás detenida en ${g}ª: mejor baja a 1ª para salir.`;
+      else if (sim.rpm < 1900 && sim.locked && g !== '1' && g !== '2') m = 'Muy pocas rpm: el motor se jalonea. Acelera o baja un cambio, o se apaga.';
       else m = `Vas en ${g}ª a ${Math.round(sim.speed)} km/h.`;
       if (simMsg.textContent !== m) simMsg.textContent = m;
     }
@@ -1255,7 +1249,7 @@ input[type=range] { width: 100%; margin: 0; accent-color: var(--accent-glow); he
     cycleK = -1; stepsEls.forEach((li) => li.classList.remove('on'));
     setLabels(s.cycle ? [] : s.labels);
     if (i === 7) { st.clutchUser = false; st.clutchVal = 0; levV = 0; }
-    if (i !== 6) { setGas(false); setClutch(false); }
+    if (i !== 6) setGas(false);
   }
   hooks.push(applyScene);
 
